@@ -18,6 +18,30 @@ from scipy import stats
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "graficas")
 os.makedirs(OUT_DIR, exist_ok=True)
 
+
+def guardar_fig(nombre, dpi=150, intentos=10):
+    """Guarda la figura actual. En Windows el PNG puede estar bloqueado por
+    otro programa (visor de Fotos, OneDrive/TeraBox sincronizando), lo que
+    produce OSError [Errno 22]/[Errno 13]. Reintenta y, si sigue bloqueado,
+    guarda con un nombre alternativo para no detener la simulacion."""
+    import io, time
+    buf = io.BytesIO()
+    plt.savefig(buf, format="png", dpi=dpi)
+    ruta = os.path.join(OUT_DIR, nombre)
+    for _ in range(intentos):
+        try:
+            with open(ruta, "wb") as f:
+                f.write(buf.getvalue())
+            return ruta
+        except OSError:
+            time.sleep(0.5)
+    base, ext = os.path.splitext(ruta)
+    alt = f"{base}_{time.strftime('%Y%m%d_%H%M%S')}{ext}"
+    with open(alt, "wb") as f:
+        f.write(buf.getvalue())
+    print(f"AVISO: '{nombre}' esta bloqueado por otro programa; guardado como {os.path.basename(alt)}")
+    return alt
+
 TIPOS = ["Rapido", "Normal", "Lento", "Muy lento"]
 MEDIA_SERVICIO = {"Rapido": 1, "Normal": 3, "Lento": 4, "Muy lento": 6}   # min
 MEDIA_LLEGADA = {"Rapido": 3, "Normal": 3, "Lento": 5, "Muy lento": 7}    # min, por tipo
@@ -89,7 +113,7 @@ def determinar_num_replicas(r_max=60, precision_relativa=0.05, confianza=0.95):
     plt.ylabel("Promedio acumulado del tiempo en el sistema (min)")
     plt.title("Determinacion del numero de replicas (precision relativa del promedio)")
     plt.legend(); plt.grid(alpha=0.3); plt.tight_layout()
-    plt.savefig(os.path.join(OUT_DIR, "g1_convergencia_replicas.png"), dpi=150)
+    guardar_fig("g1_convergencia_replicas.png")
     plt.close()
 
     return n_replicas, prom_acum
@@ -127,7 +151,7 @@ def analisis_principal(n_replicas):
     plt.xlabel("Cajero"); plt.ylabel("Tiempo de servicio (min)")
     plt.title("Punto 1 - Tiempo promedio de atencion por cajero")
     plt.tight_layout()
-    plt.savefig(os.path.join(OUT_DIR, "g2_cajero_tiempos.png"), dpi=150)
+    guardar_fig("g2_cajero_tiempos.png")
     plt.close()
 
     # Punto 2: promedio de usuarios de cada tipo (todos los cajeros)
@@ -142,7 +166,7 @@ def analisis_principal(n_replicas):
     plt.ylabel("Promedio de usuarios por dia")
     plt.title("Punto 2 - Promedio de usuarios por tipo (todos los cajeros)")
     plt.tight_layout()
-    plt.savefig(os.path.join(OUT_DIR, "g3_usuarios_tipo.png"), dpi=150)
+    guardar_fig("g3_usuarios_tipo.png")
     plt.close()
 
     # Punto 3: indicadores para decidir si los cajeros actuales bastan
@@ -176,7 +200,7 @@ def grafica_vyv():
     ax.set_xlim(0, 11); ax.set_ylim(0, 2.3)
     ax.set_title("Proceso de verificacion, calibracion y validacion del modelo", fontsize=12)
     plt.tight_layout()
-    plt.savefig(os.path.join(OUT_DIR, "g4_proceso_vyv.png"), dpi=150)
+    guardar_fig("g4_proceso_vyv.png")
     plt.close()
 
 
@@ -241,7 +265,7 @@ def analisis_transitorio(n_corridas=30, paso_muestreo=1.0, ventana=15, toleranci
 
     plt.suptitle("Punto 5 - Eliminacion del estado transitorio (antes / despues)")
     plt.tight_layout()
-    plt.savefig(os.path.join(OUT_DIR, "g5_transitorio_antes_despues.png"), dpi=150)
+    guardar_fig("g5_transitorio_antes_despues.png")
     plt.close()
 
     return corte_min, promedio_antes, promedio_despues, n_corridas
@@ -269,7 +293,11 @@ if __name__ == "__main__":
     print("\n--- Punto 3: indicadores para la decision ---")
     print("Utilizacion promedio por cajero:", round(utilizacion_prom, 3))
     print("Espera promedio general (min):", round(espera_general_prom, 3))
+    print("Espera promedio general (seg):", round(espera_general_prom * 60, 3))
+
+    
     print("Espera promedio usuarios Lento/Muy lento (min):", round(espera_lentos_prom, 3))
+    print("Espera promedio usuarios Lento/Muy lento (seg):", round(espera_lentos_prom * 60, 3))
 
     grafica_vyv()
 
